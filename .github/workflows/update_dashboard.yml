@@ -2,13 +2,14 @@ name: Update US Tech 100 Dashboard
 
 on:
   schedule:
-    # 逢美股交易日（週一至週五）22:00 UTC 執行一次
-    # 對應香港時間：週二至週六 06:00 HKT（美股冬/夏令收市後 1~2 小時）
-    - cron: '0 22 * * 1-5'
+    # 錯開 UTC 整點高峰：每週一至五 22:17 UTC（對應週二至週六 06:17 HKT）
+    - cron: '17 22 * * 1-5'
   workflow_dispatch: # 保留手動一鍵觸發按鈕，隨時可即時更新
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: update-us-tech-100-dashboard
@@ -17,6 +18,9 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout repository
@@ -47,3 +51,15 @@ jobs:
             git commit -m "chore: daily US Tech 100 update ($(TZ='Asia/Hong_Kong' date +'%Y-%m-%d %H:%M HKT'))"
             git push
           fi
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
