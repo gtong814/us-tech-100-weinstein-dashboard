@@ -2,12 +2,17 @@ name: Update US Tech 100 Dashboard
 
 on:
   schedule:
-    # Runs Mon-Fri at 22:30 UTC (06:30 HKT Tue-Sat, after US market close settles)
-    - cron: '30 22 * * 1-5'
-  workflow_dispatch:
+    # 逢美股交易日（週一至週五）22:00 UTC 執行一次
+    # 對應香港時間：週二至週六 06:00 HKT（美股冬/夏令收市後 1~2 小時）
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch: # 保留手動一鍵觸發按鈕，隨時可即時更新
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-us-tech-100-dashboard
+  cancel-in-progress: false
 
 jobs:
   build-and-publish:
@@ -39,6 +44,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to index.html"
           else
-            git commit -m "chore: update US Tech 100 dashboard ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git commit -m "chore: daily US Tech 100 update ($(TZ='Asia/Hong_Kong' date +'%Y-%m-%d %H:%M HKT'))"
             git push
           fi
