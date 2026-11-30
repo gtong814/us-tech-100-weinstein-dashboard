@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>US Tech 100 (Nasdaq-100) Stan Weinstein 四階段量化監察儀表板</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #0b1120;
+      --bg-card: #111827;
+      --bg-row-hover: #1e293b;
+      --border: #1f2937;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --up-green: #10b981;
+      --down-red: #ef4444;
+      --accent-blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      padding: 18px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 16px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .title-area h1 { font-size: 1.25rem; font-weight: 700; color: #f8fafc; }
+    .title-area .meta { font-size: 0.82rem; color: var(--text-sub); margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .search-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      width: 260px;
+    }
+    .search-box:focus { outline: none; border-color: var(--accent-blue); }
+    .btn {
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn-green { background: #059669; }
+    .btn-blue { background: #2563eb; }
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab {
+      background: var(--bg-card);
+      border: 1px solid #334155;
+      color: var(--text-sub);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: #1d4ed8;
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
+    }
+    .table-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 1220px; font-size: 0.86rem; }
+    th {
+      background: #0f172a;
+      color: #94a3b8;
+      font-weight: 600;
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: #f8fafc; }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:hover { background: var(--bg-row-hover); }
+    .tk-code { font-weight: 700; font-size: 0.95rem; color: #f8fafc; }
+    .tk-name { font-size: 0.76rem; color: var(--text-sub); max-width: 210px; }
+    .ma-sub { font-size: 0.74rem; color: var(--text-sub); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-sector { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); }
+    .b-cmf-in { background: rgba(16, 185, 129, 0.18); color: #34d399; margin-top: 4px; }
+    .b-cmf-out { background: rgba(239, 68, 68, 0.18); color: #f87171; margin-top: 4px; }
+    .b-cmf-flat { background: rgba(148, 163, 184, 0.15); color: #94a3b8; margin-top: 4px; }
+    .b-stage-2a { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .b-stage-1b { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .b-stage-2b { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+    .b-stage-other { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .b-mom { background: rgba(16, 185, 129, 0.16); color: #34d399; margin-bottom: 3px; }
+    .b-vol-ok { background: rgba(16, 185, 129, 0.18); color: #34d399; margin-top: 3px; }
+    .b-vol-warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; margin-top: 3px; }
+    .b-vol-weak { background: rgba(148, 163, 184, 0.18); color: #94a3b8; margin-top: 3px; }
+    .up { color: var(--up-green); font-weight: 700; }
+    .down { color: var(--down-red); font-weight: 700; }
+    .neutral { color: var(--text-sub); }
+    .advice-cell { max-width: 310px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.45; }
+    .checklist-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .checklist-title { font-size: 1rem; font-weight: 700; margin-bottom: 12px; color: #f8fafc; }
+    .checklist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .check-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 15px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+    }
+    .check-card strong { color: #60a5fa; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title-area">
+      <h1>📊 US Tech 100 (Nasdaq-100) 四階段量化監察儀表板（Weinstein 現代版）</h1>
+      <div class="meta">最後更新：2026-11-30 21:54 HKT（美股收盤日：2026-11-27）｜ 有效掃描：99 隻 ｜ Stage 2A 突破：14 隻 ｜ Stage 1B 試探：7 隻 ｜ 綠升紅跌</div>
+    </div>
+    <div class="controls">
+      <input type="text" id="searchInput" class="search-box" placeholder="搜尋代號 (如 NVDA、PLTR) / 名稱 / 板塊..." oninput="renderTable()" />
+      <button class="btn btn-green" onclick="exportExcel(true)">📥 匯出篩選 Excel</button>
+      <button class="btn btn-blue" onclick="exportExcel(false)">📦 匯出全部 Excel</button>
+    </div>
+  </div>
+
+  <div class="filter-tabs" id="filterTabs">
+    <button class="tab" data-filter="ALL" onclick="setFilter('ALL')">全部 (99)</button>
+    <button class="tab" data-filter="Stage 2A" onclick="setFilter('Stage 2A')">🚀 Stage 2A 突破 (14)</button>
+    <button class="tab" data-filter="Stage 1B" onclick="setFilter('Stage 1B')">🔍 Stage 1B 築底試探 (7)</button>
+    <button class="tab" data-filter="Stage 2B" onclick="setFilter('Stage 2B')">📈 Stage 2B 趨勢延續 (17)</button>
+    <button class="tab" data-filter="Stage 34" onclick="setFilter('Stage 34')">⚠️ Stage 3/4 觀察 (61)</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortBy('ticker')">代號 / 名稱 ↕</th>
+          <th class="sortable" onclick="sortBy('cmf_20')">板塊與 CMF(20D) ↕</th>
+          <th class="sortable" onclick="sortBy('pct_chg')">收盤價 (US$) ↕</th>
+          <th>四階段判定</th>
+          <th class="sortable" onclick="sortBy('slope_200')">200D斜率 &amp; RS ↕</th>
+          <th class="sortable" onclick="sortBy('bias_50')">50日線乖離 / MA50 ↕</th>
+          <th class="sortable" onclick="sortBy('bias_200')">200日線乖離 / MA200 ↕</th>
+          <th class="sortable" onclick="sortBy('vol_ratio')">量比 (20D) ↕</th>
+          <th>未補缺口</th>
+          <th>買賣條件與風控建議</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="checklist-panel">
+    <div class="checklist-title">📋 US Tech 100 盤前與持倉紀律清單（量化核對）</div>
+    <div class="checklist-grid">
+      <div class="check-card">
+        <strong>1. 兄先弟後：</strong>必須站穩 200 日線上方（200D乖離 &gt; 0%）且年線斜率 ≥ -1.0% 才列為 Stage 2A；未過 200D 線一律歸入 Stage 1B 觀察，不作主升突破追買。
+      </div>
+      <div class="check-card">
+        <strong>2. 追漲及格比：</strong>新開倉 Stage 2A 標的之 50 日線乖離率須介乎 <strong>+2% 至 +8%</strong> 黃金起漲區，嚴禁追買乖離率逾 <strong>+12%</strong> 之標的。
+      </div>
+      <div class="check-card">
+        <strong>3. 量能真偽驗證：</strong>突破日成交量須達 20 日均量 <strong>1.5x 至 3.5x</strong> 健康放量，排除低於 <strong>1.2x</strong> 無量虛破與高於 <strong>5.0x</strong> 衝高派發。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RAW_DATA = [{"ticker": "LIN", "name": "Linde plc", "sector": "原材料", "cmf_20": -0.01, "close": 532.61, "pct_chg": 1.52, "ma50": 499.53, "ma200": 497.31, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 1.4, "rs_status": "RS強勢領先", "bias_50": 6.62, "bias_200": 7.1, "vol_ratio": 0.71, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+6.62%)處黃金區，惟量能不足(0.71x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "NXPI", "name": "NXP Semiconductors N.V.", "sector": "半導體", "cmf_20": -0.14, "close": 253.19, "pct_chg": 4.21, "ma50": 244.05, "ma200": 247.38, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 1.0, "rs_status": "RS強勢領先", "bias_50": 3.74, "bias_200": 2.35, "vol_ratio": 0.69, "vol_tag": "量能偏弱", "gap": "243.29-244.91 (+0.7%)", "advice": "【謹慎防虛突破】雖50D乖離(+3.74%)處黃金區，惟量能不足(0.69x<1.2x)、CMF資金派發(-0.14)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "PANW", "name": "Palo Alto Networks Inc.", "sector": "網絡安全", "cmf_20": -0.08, "close": 366.76, "pct_chg": 2.98, "ma50": 366.01, "ma200": 285.25, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 6.1, "rs_status": "RS領先創高", "bias_50": 0.2, "bias_200": 28.57, "vol_ratio": 0.65, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離動能不足(+0.20%<+2%)、量能不足(0.65x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "QCOM", "name": "Qualcomm Inc.", "sector": "半導體", "cmf_20": 0.1, "close": 179.27, "pct_chg": 6.29, "ma50": 176.05, "ma200": 170.23, "stage": "Stage 2A 突破", "momentum_tag": "資金共振", "slope_200": 1.1, "rs_status": "RS領先創高", "bias_50": 1.83, "bias_200": 5.31, "vol_ratio": 0.62, "vol_tag": "量能偏弱", "gap": "168.95-170.37 (+0.8%)", "advice": "【謹慎防虛突破】50D乖離動能不足(+1.83%<+2%)、量能不足(0.62x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "CCEP", "name": "Coca-Cola Europacific", "sector": "必需消費", "cmf_20": 0.07, "close": 118.06, "pct_chg": 0.06, "ma50": 108.77, "ma200": 101.29, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 2.6, "rs_status": "RS強勢領先", "bias_50": 8.54, "bias_200": 16.55, "vol_ratio": 0.57, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+8.54%>+8%)、量能不足(0.57x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "COST", "name": "Costco Wholesale Corp.", "sector": "必需消費", "cmf_20": 0.01, "close": 1097.81, "pct_chg": 1.01, "ma50": 975.65, "ma200": 952.29, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 1.2, "rs_status": "RS強勢領先", "bias_50": 12.52, "bias_200": 15.28, "vol_ratio": 0.51, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+12.52%>+12%)、量能不足(0.51x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "EXC", "name": "Exelon Corp.", "sector": "公用事業", "cmf_20": -0.02, "close": 46.66, "pct_chg": 0.32, "ma50": 43.76, "ma200": 45.26, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 0.6, "rs_status": "RS強勢領先", "bias_50": 6.63, "bias_200": 3.1, "vol_ratio": 0.46, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+6.63%)處黃金區，惟量能不足(0.46x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "AAPL", "name": "Apple Inc.", "sector": "資訊科技", "cmf_20": -0.04, "close": 358.54, "pct_chg": 0.83, "ma50": 343.27, "ma200": 304.38, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 3.0, "rs_status": "RS強勢領先", "bias_50": 4.45, "bias_200": 17.79, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+4.45%)處黃金區，惟量能不足(0.44x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "REGN", "name": "Regeneron Pharmaceuticals", "sector": "生物科技", "cmf_20": 0.16, "close": 992.14, "pct_chg": 1.05, "ma50": 844.42, "ma200": 753.76, "stage": "Stage 2A 突破", "momentum_tag": "資金共振", "slope_200": 2.6, "rs_status": "RS強勢領先", "bias_50": 17.49, "bias_200": 31.63, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+17.49%>+12%)、量能不足(0.44x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "CDW", "name": "CDW Corp.", "sector": "IT分銷", "cmf_20": 0.05, "close": 179.1, "pct_chg": 2.36, "ma50": 153.61, "ma200": 135.18, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 2.7, "rs_status": "RS強勢領先", "bias_50": 16.59, "bias_200": 32.49, "vol_ratio": 0.43, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+16.59%>+12%)、量能不足(0.43x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "CTAS", "name": "Cintas Corp.", "sector": "企業服務", "cmf_20": -0.1, "close": 228.58, "pct_chg": 0.41, "ma50": 212.85, "ma200": 192.32, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 1.7, "rs_status": "RS強勢領先", "bias_50": 7.39, "bias_200": 18.85, "vol_ratio": 0.42, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+7.39%)處黃金區，惟量能不足(0.42x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "ADP", "name": "Automatic Data Processing", "sector": "企業服務", "cmf_20": 0.07, "close": 319.43, "pct_chg": 0.86, "ma50": 288.06, "ma200": 244.28, "stage": "Stage 2A 突破", "momentum_tag": "趨勢跟進", "slope_200": 2.7, "rs_status": "RS強勢領先", "bias_50": 10.89, "bias_200": 30.76, "vol_ratio": 0.4, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+10.89%>+8%)、量能不足(0.40x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "IDXX", "name": "IDEXX Laboratories Inc.", "sector": "醫療器械", "cmf_20": 0.14, "close": 719.23, "pct_chg": 1.38, "ma50": 595.62, "ma200": 574.72, "stage": "Stage 2A 突破", "momentum_tag": "資金共振", "slope_200": 0.2, "rs_status": "RS強勢領先", "bias_50": 20.75, "bias_200": 25.14, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+20.75%>+12%)、量能不足(0.38x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "HON", "name": "Honeywell International", "sector": "工業科技", "cmf_20": 0.06, "close": 228.48, "pct_chg": 1.5, "ma50": 215.99, "ma200": 227.66, "stage": "Stage 2A 突破(年線走平)", "momentum_tag": "早期反轉", "slope_200": -0.5, "rs_status": "RS強勢領先", "bias_50": 5.78, "bias_200": 0.36, "vol_ratio": 0.42, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+5.78%)處黃金區，惟200D斜率待轉正(-0.5%)、量能不足(0.42x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "CHTR", "name": "Charter Communications", "sector": "通訊服務", "cmf_20": 0.37, "close": 153.87, "pct_chg": 4.48, "ma50": 118.39, "ma200": 157.74, "stage": "Stage 1B 築底試探", "momentum_tag": "資金共振", "slope_200": -4.6, "rs_status": "RS領先創高", "bias_50": 29.97, "bias_200": -2.45, "vol_ratio": 0.87, "vol_tag": "量能偏弱", "gap": "無", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "JD", "name": "JD.com Inc.", "sector": "電子商務", "cmf_20": -0.07, "close": 27.35, "pct_chg": 3.68, "ma50": 26.64, "ma200": 28.24, "stage": "Stage 1B 築底試探", "momentum_tag": "早期反轉", "slope_200": -0.3, "rs_status": "RS強勢領先", "bias_50": 2.67, "bias_200": -3.14, "vol_ratio": 0.86, "vol_tag": "量能偏弱", "gap": "26.42-27.26 (+3.2%)", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "PDD", "name": "PDD Holdings Inc.", "sector": "電子商務", "cmf_20": -0.04, "close": 88.43, "pct_chg": 1.16, "ma50": 80.25, "ma200": 88.91, "stage": "Stage 1B 築底試探", "momentum_tag": "早期反轉", "slope_200": -2.5, "rs_status": "RS強勢領先", "bias_50": 10.19, "bias_200": -0.54, "vol_ratio": 0.85, "vol_tag": "量能偏弱", "gap": "77.84-82.02 (+5.4%)", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "CSGP", "name": "CoStar Group Inc.", "sector": "數據平台", "cmf_20": 0.25, "close": 34.92, "pct_chg": 2.65, "ma50": 30.31, "ma200": 34.01, "stage": "Stage 1B 築底試探", "momentum_tag": "資金共振", "slope_200": -7.7, "rs_status": "RS領先創高", "bias_50": 15.22, "bias_200": 2.69, "vol_ratio": 0.54, "vol_tag": "量能偏弱", "gap": "無", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "CPRT", "name": "Copart Inc.", "sector": "企業服務", "cmf_20": 0.07, "close": 33.2, "pct_chg": 0.09, "ma50": 29.48, "ma200": 31.56, "stage": "Stage 1B 築底試探", "momentum_tag": "早期反轉", "slope_200": -2.6, "rs_status": "RS強勢領先", "bias_50": 12.61, "bias_200": 5.19, "vol_ratio": 0.5, "vol_tag": "量能偏弱", "gap": "無", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "CMCSA", "name": "Comcast Corp.", "sector": "通訊服務", "cmf_20": 0.16, "close": 26.08, "pct_chg": 1.36, "ma50": 22.95, "ma200": 25.06, "stage": "Stage 1B 築底試探", "momentum_tag": "資金共振", "slope_200": -1.4, "rs_status": "RS強勢領先", "bias_50": 13.63, "bias_200": 4.05, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "PCAR", "name": "PACCAR Inc.", "sector": "工業製造", "cmf_20": -0.02, "close": 109.97, "pct_chg": 1.87, "ma50": 107.33, "ma200": 117.61, "stage": "Stage 1B 築底試探", "momentum_tag": "早期反轉", "slope_200": -1.5, "rs_status": "RS強勢領先", "bias_50": 2.46, "bias_200": -6.49, "vol_ratio": 0.33, "vol_tag": "量能偏弱", "gap": "無", "advice": "【未站穩年線／觀察】屬低位反彈非標準Stage 2A，須待放量站穩200D線再考慮。"}, {"ticker": "VRTX", "name": "Vertex Pharmaceuticals", "sector": "生物科技", "cmf_20": 0.03, "close": 534.57, "pct_chg": -5.24, "ma50": 525.48, "ma200": 486.52, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 1.6, "rs_status": "RS強勢領先", "bias_50": 1.73, "bias_200": 9.88, "vol_ratio": 1.31, "vol_tag": "放量活躍", "gap": "無", "advice": "【趨勢達標／等回踩】50D乖離動能不足(+1.73%<+2%)、量比略低(1.31x，未達1.5x)，建議等縮量回踩令乖離收斂至+8%內。"}, {"ticker": "ZS", "name": "Zscaler Inc.", "sector": "網絡安全", "cmf_20": -0.19, "close": 239.49, "pct_chg": 3.74, "ma50": 215.55, "ma200": 167.97, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 0.7, "rs_status": "RS領先創高", "bias_50": 11.1, "bias_200": 42.58, "vol_ratio": 0.66, "vol_tag": "量能偏弱", "gap": "206.20-218.88 (+6.1%)", "advice": "【謹慎防虛突破】50D乖離偏高(+11.10%>+8%)、量能不足(0.66x<1.2x)、CMF資金派發(-0.19)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "PYPL", "name": "PayPal Holdings Inc.", "sector": "金融科技", "cmf_20": -0.02, "close": 59.14, "pct_chg": 2.3, "ma50": 56.25, "ma200": 50.6, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 1.6, "rs_status": "RS強勢領先", "bias_50": 5.14, "bias_200": 16.88, "vol_ratio": 0.55, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+5.14%)處黃金區，惟量能不足(0.55x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "KHC", "name": "Kraft Heinz Co.", "sector": "必需消費", "cmf_20": 0.06, "close": 26.49, "pct_chg": -0.08, "ma50": 24.04, "ma200": 23.54, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 1.0, "rs_status": "RS強勢領先", "bias_50": 10.21, "bias_200": 12.52, "vol_ratio": 0.54, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+10.21%>+8%)、量能不足(0.54x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "ADSK", "name": "Autodesk Inc.", "sector": "軟件雲端", "cmf_20": -0.02, "close": 251.88, "pct_chg": 2.06, "ma50": 240.53, "ma200": 234.23, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 0.1, "rs_status": "RS走弱", "bias_50": 4.72, "bias_200": 7.54, "vol_ratio": 0.48, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+4.72%)處黃金區，惟量能不足(0.48x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "GILD", "name": "Gilead Sciences Inc.", "sector": "生物科技", "cmf_20": -0.04, "close": 177.0, "pct_chg": 0.15, "ma50": 159.49, "ma200": 141.76, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.4, "rs_status": "RS強勢領先", "bias_50": 10.98, "bias_200": 24.86, "vol_ratio": 0.45, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+10.98%>+8%)、量能不足(0.45x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "BIIB", "name": "Biogen Inc.", "sector": "生物科技", "cmf_20": 0.04, "close": 264.2, "pct_chg": 1.06, "ma50": 240.48, "ma200": 208.26, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 3.7, "rs_status": "RS強勢領先", "bias_50": 9.86, "bias_200": 26.86, "vol_ratio": 0.43, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+9.86%>+8%)、量能不足(0.43x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "MRNA", "name": "Moderna Inc.", "sector": "生物科技", "cmf_20": -0.1, "close": 228.64, "pct_chg": 3.53, "ma50": 213.78, "ma200": 104.03, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 21.4, "rs_status": "RS強勢領先", "bias_50": 6.95, "bias_200": 119.78, "vol_ratio": 0.42, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+6.95%)處黃金區，惟量能不足(0.42x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "MAR", "name": "Marriott International", "sector": "非必需消費", "cmf_20": -0.22, "close": 421.01, "pct_chg": 1.26, "ma50": 389.35, "ma200": 363.69, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.7, "rs_status": "RS強勢領先", "bias_50": 8.13, "bias_200": 15.76, "vol_ratio": 0.4, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+8.13%>+8%)、量能不足(0.40x<1.2x)、CMF資金派發(-0.22)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "AMGN", "name": "Amgen Inc.", "sector": "生物科技", "cmf_20": -0.08, "close": 474.08, "pct_chg": 1.03, "ma50": 435.26, "ma200": 380.91, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 3.2, "rs_status": "RS強勢領先", "bias_50": 8.92, "bias_200": 24.46, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】50D乖離偏高(+8.92%>+8%)、量能不足(0.38x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "CSX", "name": "CSX Corp.", "sector": "工業運輸", "cmf_20": -0.12, "close": 51.38, "pct_chg": 0.43, "ma50": 49.34, "ma200": 46.68, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.9, "rs_status": "RS強勢領先", "bias_50": 4.13, "bias_200": 10.08, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+4.13%)處黃金區，惟量能不足(0.38x<1.2x)、CMF資金派發(-0.12)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "MDLZ", "name": "Mondelez International", "sector": "必需消費", "cmf_20": 0.03, "close": 67.77, "pct_chg": -0.06, "ma50": 63.32, "ma200": 60.41, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 1.6, "rs_status": "RS強勢領先", "bias_50": 7.03, "bias_200": 12.19, "vol_ratio": 0.34, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+7.03%)處黃金區，惟量能不足(0.34x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "PAYX", "name": "Paychex Inc.", "sector": "企業服務", "cmf_20": 0.01, "close": 118.13, "pct_chg": -0.3, "ma50": 109.99, "ma200": 102.8, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 1.6, "rs_status": "RS強勢領先", "bias_50": 7.4, "bias_200": 14.91, "vol_ratio": 0.34, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+7.40%)處黃金區，惟量能不足(0.34x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "GEHC", "name": "GE HealthCare Technologies", "sector": "醫療器械", "cmf_20": 0.06, "close": 84.62, "pct_chg": 1.55, "ma50": 73.68, "ma200": 69.98, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 0.3, "rs_status": "RS強勢領先", "bias_50": 14.84, "bias_200": 20.92, "vol_ratio": 0.33, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+14.84%>+12%)、量能不足(0.33x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "ROP", "name": "Roper Technologies Inc.", "sector": "工業軟件", "cmf_20": -0.01, "close": 484.45, "pct_chg": 0.28, "ma50": 419.41, "ma200": 373.01, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.7, "rs_status": "RS強勢領先", "bias_50": 15.51, "bias_200": 29.88, "vol_ratio": 0.32, "vol_tag": "量能偏弱", "gap": "無", "advice": "【高危派發／禁高追】50D乖離超禁追紅線(+15.51%>+12%)、量能不足(0.32x<1.2x)，嚴禁高追，防衝高回落。"}, {"ticker": "FAST", "name": "Fastenal Co.", "sector": "工業分銷", "cmf_20": -0.18, "close": 53.41, "pct_chg": 0.91, "ma50": 51.81, "ma200": 47.61, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.0, "rs_status": "RS強勢領先", "bias_50": 3.1, "bias_200": 12.19, "vol_ratio": 0.32, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+3.10%)處黃金區，惟量能不足(0.32x<1.2x)、CMF資金派發(-0.18)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "KDP", "name": "Keurig Dr Pepper Inc.", "sector": "必需消費", "cmf_20": -0.07, "close": 35.45, "pct_chg": -0.51, "ma50": 33.92, "ma200": 30.47, "stage": "Stage 2B 趨勢延續", "momentum_tag": "趨勢跟進", "slope_200": 2.9, "rs_status": "RS強勢領先", "bias_50": 4.52, "bias_200": 16.35, "vol_ratio": 0.28, "vol_tag": "量能偏弱", "gap": "無", "advice": "【謹慎防虛突破】雖50D乖離(+4.52%)處黃金區，惟量能不足(0.28x<1.2x)，須待盤中補量至1.5x以上再作確認。"}, {"ticker": "CRWD", "name": "CrowdStrike Holdings", "sector": "網絡安全", "cmf_20": -0.15, "close": 217.2, "pct_chg": 3.77, "ma50": 244.67, "ma200": 178.38, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 7.1, "rs_status": "RS走弱", "bias_50": -11.23, "bias_200": 21.76, "vol_ratio": 0.76, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TXN", "name": "Texas Instruments Inc.", "sector": "半導體", "cmf_20": -0.15, "close": 281.85, "pct_chg": 4.32, "ma50": 286.67, "ma200": 265.22, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 3.4, "rs_status": "RS走弱", "bias_50": -1.68, "bias_200": 6.27, "vol_ratio": 0.74, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "META", "name": "Meta Platforms Inc.", "sector": "通訊服務", "cmf_20": -0.19, "close": 628.96, "pct_chg": 3.13, "ma50": 671.34, "ma200": 626.67, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": -0.7, "rs_status": "RS強勢領先", "bias_50": -6.31, "bias_200": 0.37, "vol_ratio": 0.61, "vol_tag": "量能偏弱", "gap": "611.06-620.80 (+1.6%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "PLTR", "name": "Palantir Technologies", "sector": "AI軟件", "cmf_20": -0.04, "close": 172.17, "pct_chg": 5.24, "ma50": 182.46, "ma200": 154.48, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 0.6, "rs_status": "RS強勢領先", "bias_50": -5.64, "bias_200": 11.45, "vol_ratio": 0.58, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "WDAY", "name": "Workday Inc.", "sector": "軟件雲端", "cmf_20": -0.24, "close": 181.93, "pct_chg": 0.83, "ma50": 191.49, "ma200": 156.85, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 0.8, "rs_status": "RS走弱", "bias_50": -4.99, "bias_200": 15.99, "vol_ratio": 0.54, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AMZN", "name": "Amazon.com Inc.", "sector": "非必需消費", "cmf_20": -0.17, "close": 254.12, "pct_chg": 3.96, "ma50": 255.17, "ma200": 246.03, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 1.1, "rs_status": "RS強勢領先", "bias_50": -0.41, "bias_200": 3.29, "vol_ratio": 0.49, "vol_tag": "量能偏弱", "gap": "246.56-248.45 (+0.8%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MSFT", "name": "Microsoft Corp.", "sector": "資訊科技", "cmf_20": -0.18, "close": 492.85, "pct_chg": 0.6, "ma50": 518.57, "ma200": 443.69, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 1.8, "rs_status": "RS走弱", "bias_50": -4.96, "bias_200": 11.08, "vol_ratio": 0.41, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ILMN", "name": "Illumina Inc.", "sector": "基因測序", "cmf_20": -0.17, "close": 205.74, "pct_chg": 2.67, "ma50": 246.49, "ma200": 182.81, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 4.1, "rs_status": "RS走弱", "bias_50": -16.53, "bias_200": 12.55, "vol_ratio": 0.36, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TEAM", "name": "Atlassian Corp.", "sector": "軟件雲端", "cmf_20": -0.17, "close": 145.95, "pct_chg": 1.08, "ma50": 184.08, "ma200": 121.52, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 3.4, "rs_status": "RS走弱", "bias_50": -20.71, "bias_200": 20.11, "vol_ratio": 0.35, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "FTNT", "name": "Fortinet Inc.", "sector": "網絡安全", "cmf_20": -0.17, "close": 139.48, "pct_chg": 3.35, "ma50": 158.5, "ma200": 132.86, "stage": "Stage 3 頂部震盪", "momentum_tag": "趨勢跟進", "slope_200": 3.7, "rs_status": "RS強勢領先", "bias_50": -12.0, "bias_200": 4.98, "vol_ratio": 0.31, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "BIDU", "name": "Baidu Inc.", "sector": "AI互聯網", "cmf_20": -0.3, "close": 63.49, "pct_chg": 0.0, "ma50": 79.73, "ma200": 107.04, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -6.8, "rs_status": "RS走弱", "bias_50": -20.37, "bias_200": -40.68, "vol_ratio": 0.82, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MSTR", "name": "MicroStrategy Inc.", "sector": "比特幣/軟件", "cmf_20": -0.33, "close": 81.62, "pct_chg": 2.08, "ma50": 134.88, "ma200": 130.71, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -3.0, "rs_status": "RS走弱", "bias_50": -39.49, "bias_200": -37.56, "vol_ratio": 0.78, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TSLA", "name": "Tesla Inc.", "sector": "非必需消費", "cmf_20": 0.0, "close": 400.0, "pct_chg": 5.22, "ma50": 377.84, "ma200": 381.0, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -1.2, "rs_status": "RS領先創高", "bias_50": 5.86, "bias_200": 4.99, "vol_ratio": 0.75, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MU", "name": "Micron Technology Inc.", "sector": "半導體", "cmf_20": -0.12, "close": 646.95, "pct_chg": 7.6, "ma50": 888.8, "ma200": 777.49, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 4.5, "rs_status": "RS走弱", "bias_50": -27.21, "bias_200": -16.79, "vol_ratio": 0.73, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ADI", "name": "Analog Devices Inc.", "sector": "半導體", "cmf_20": -0.19, "close": 346.0, "pct_chg": 3.87, "ma50": 394.11, "ma200": 377.22, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.9, "rs_status": "RS走弱", "bias_50": -12.21, "bias_200": -8.28, "vol_ratio": 0.7, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ENPH", "name": "Enphase Energy Inc.", "sector": "清潔能源", "cmf_20": -0.21, "close": 21.69, "pct_chg": 3.98, "ma50": 29.21, "ma200": 39.4, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -3.9, "rs_status": "RS走弱", "bias_50": -25.76, "bias_200": -44.95, "vol_ratio": 0.69, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TTWO", "name": "Take-Two Interactive", "sector": "互動娛樂", "cmf_20": -0.09, "close": 230.22, "pct_chg": 1.27, "ma50": 208.07, "ma200": 218.8, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -0.6, "rs_status": "RS強勢領先", "bias_50": 10.64, "bias_200": 5.22, "vol_ratio": 0.67, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MELI", "name": "MercadoLibre Inc.", "sector": "電子商務", "cmf_20": -0.06, "close": 1532.92, "pct_chg": 4.47, "ma50": 1679.39, "ma200": 1755.55, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -3.3, "rs_status": "RS強勢領先", "bias_50": -8.72, "bias_200": -12.68, "vol_ratio": 0.62, "vol_tag": "量能偏弱", "gap": "1485.35-1510.26 (+1.7%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "SNPS", "name": "Synopsys Inc.", "sector": "EDA軟件", "cmf_20": -0.07, "close": 420.07, "pct_chg": 3.7, "ma50": 451.61, "ma200": 440.55, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.7, "rs_status": "RS走弱", "bias_50": -6.98, "bias_200": -4.65, "vol_ratio": 0.62, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "CEG", "name": "Constellation Energy", "sector": "AI電力能源", "cmf_20": -0.01, "close": 238.1, "pct_chg": 1.2, "ma50": 264.34, "ma200": 276.88, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.9, "rs_status": "RS走弱", "bias_50": -9.93, "bias_200": -14.01, "vol_ratio": 0.62, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AXON", "name": "Axon Enterprise Inc.", "sector": "安防科技", "cmf_20": -0.17, "close": 363.48, "pct_chg": 5.96, "ma50": 388.06, "ma200": 460.78, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -4.0, "rs_status": "RS強勢領先", "bias_50": -6.34, "bias_200": -21.12, "vol_ratio": 0.62, "vol_tag": "量能偏弱", "gap": "347.03-351.05 (+1.2%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "CTSH", "name": "Cognizant Technology", "sector": "IT服務", "cmf_20": -0.12, "close": 63.42, "pct_chg": 0.16, "ma50": 62.02, "ma200": 56.61, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -2.8, "rs_status": "RS強勢領先", "bias_50": 2.26, "bias_200": 12.02, "vol_ratio": 0.61, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "KLAC", "name": "KLA Corp.", "sector": "半導體設備", "cmf_20": -0.15, "close": 140.86, "pct_chg": 4.96, "ma50": 166.13, "ma200": 181.27, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.1, "rs_status": "RS走弱", "bias_50": -15.21, "bias_200": -22.29, "vol_ratio": 0.56, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "NFLX", "name": "Netflix Inc.", "sector": "通訊服務", "cmf_20": -0.09, "close": 60.93, "pct_chg": 2.56, "ma50": 65.95, "ma200": 79.5, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -2.7, "rs_status": "RS強勢領先", "bias_50": -7.61, "bias_200": -23.36, "vol_ratio": 0.54, "vol_tag": "量能偏弱", "gap": "59.57-59.98 (+0.7%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AMAT", "name": "Applied Materials Inc.", "sector": "半導體設備", "cmf_20": -0.17, "close": 322.04, "pct_chg": 3.49, "ma50": 417.58, "ma200": 445.92, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 0.7, "rs_status": "RS走弱", "bias_50": -22.88, "bias_200": -27.78, "vol_ratio": 0.54, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "NVDA", "name": "NVIDIA Corp.", "sector": "半導體", "cmf_20": -0.11, "close": 150.49, "pct_chg": 0.8, "ma50": 202.28, "ma200": 202.43, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.8, "rs_status": "RS走弱", "bias_50": -25.6, "bias_200": -25.66, "vol_ratio": 0.53, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AVGO", "name": "Broadcom Inc.", "sector": "半導體", "cmf_20": -0.12, "close": 312.34, "pct_chg": 3.82, "ma50": 339.84, "ma200": 366.29, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.1, "rs_status": "RS走弱", "bias_50": -8.09, "bias_200": -14.73, "vol_ratio": 0.53, "vol_tag": "量能偏弱", "gap": "301.27-304.75 (+1.2%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ASML", "name": "ASML Holding N.V.", "sector": "半導體設備", "cmf_20": -0.29, "close": 1325.82, "pct_chg": 1.75, "ma50": 1602.52, "ma200": 1596.0, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 0.3, "rs_status": "RS走弱", "bias_50": -17.27, "bias_200": -16.93, "vol_ratio": 0.53, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ON", "name": "ON Semiconductor Corp.", "sector": "半導體", "cmf_20": -0.03, "close": 66.24, "pct_chg": 6.02, "ma50": 72.94, "ma200": 82.84, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 0.6, "rs_status": "RS走弱", "bias_50": -9.18, "bias_200": -20.04, "vol_ratio": 0.53, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MRVL", "name": "Marvell Technology Inc.", "sector": "半導體", "cmf_20": -0.19, "close": 140.54, "pct_chg": 7.34, "ma50": 212.99, "ma200": 189.64, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 3.9, "rs_status": "RS走弱", "bias_50": -34.02, "bias_200": -25.89, "vol_ratio": 0.52, "vol_tag": "量能偏弱", "gap": "131.14-132.32 (+0.9%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "LRCX", "name": "Lam Research Corp.", "sector": "半導體設備", "cmf_20": -0.21, "close": 192.69, "pct_chg": 4.15, "ma50": 261.26, "ma200": 282.33, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.5, "rs_status": "RS走弱", "bias_50": -26.25, "bias_200": -31.75, "vol_ratio": 0.51, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "GOOGL", "name": "Alphabet Inc. (Class A)", "sector": "通訊服務", "cmf_20": -0.31, "close": 274.96, "pct_chg": 0.68, "ma50": 316.79, "ma200": 335.88, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -1.4, "rs_status": "RS走弱", "bias_50": -13.21, "bias_200": -18.14, "vol_ratio": 0.5, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MDB", "name": "MongoDB Inc.", "sector": "數據庫雲端", "cmf_20": -0.12, "close": 320.12, "pct_chg": 2.1, "ma50": 353.12, "ma200": 332.1, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -1.7, "rs_status": "RS強勢領先", "bias_50": -9.35, "bias_200": -3.61, "vol_ratio": 0.5, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "INTU", "name": "Intuit Inc.", "sector": "軟件雲端", "cmf_20": -0.24, "close": 271.94, "pct_chg": 0.08, "ma50": 312.49, "ma200": 341.65, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -4.8, "rs_status": "RS走弱", "bias_50": -12.98, "bias_200": -20.4, "vol_ratio": 0.49, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "GOOG", "name": "Alphabet Inc. (Class C)", "sector": "通訊服務", "cmf_20": -0.28, "close": 272.44, "pct_chg": 0.54, "ma50": 313.86, "ma200": 333.69, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -1.5, "rs_status": "RS走弱", "bias_50": -13.2, "bias_200": -18.36, "vol_ratio": 0.47, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AMD", "name": "Advanced Micro Devices", "sector": "半導體", "cmf_20": -0.07, "close": 424.54, "pct_chg": 4.56, "ma50": 545.94, "ma200": 434.01, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 6.1, "rs_status": "RS走弱", "bias_50": -22.24, "bias_200": -2.18, "vol_ratio": 0.47, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "SBUX", "name": "Starbucks Corp.", "sector": "非必需消費", "cmf_20": 0.03, "close": 108.8, "pct_chg": 0.98, "ma50": 100.24, "ma200": 99.84, "stage": "Stage 4 弱勢整理", "momentum_tag": "趨勢跟進", "slope_200": 1.4, "rs_status": "RS強勢領先", "bias_50": 8.53, "bias_200": 8.97, "vol_ratio": 0.47, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "INTC", "name": "Intel Corp.", "sector": "半導體", "cmf_20": -0.12, "close": 57.4, "pct_chg": 5.38, "ma50": 86.67, "ma200": 87.7, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.1, "rs_status": "RS強勢領先", "bias_50": -33.77, "bias_200": -34.55, "vol_ratio": 0.47, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ADBE", "name": "Adobe Inc.", "sector": "軟件雲端", "cmf_20": -0.16, "close": 234.79, "pct_chg": 0.84, "ma50": 241.68, "ma200": 245.7, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -2.0, "rs_status": "RS強勢領先", "bias_50": -2.85, "bias_200": -4.44, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "BKNG", "name": "Booking Holdings Inc.", "sector": "非必需消費", "cmf_20": -0.2, "close": 150.39, "pct_chg": 0.6, "ma50": 157.97, "ma200": 172.67, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -2.2, "rs_status": "RS走弱", "bias_50": -4.8, "bias_200": -12.9, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "CDNS", "name": "Cadence Design Systems", "sector": "EDA軟件", "cmf_20": 0.01, "close": 303.91, "pct_chg": 3.06, "ma50": 324.01, "ma200": 328.79, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 0.4, "rs_status": "RS走弱", "bias_50": -6.2, "bias_200": -7.57, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ARM", "name": "Arm Holdings plc", "sector": "半導體IP", "cmf_20": -0.1, "close": 171.55, "pct_chg": 6.22, "ma50": 233.25, "ma200": 235.37, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 3.0, "rs_status": "RS走弱", "bias_50": -26.45, "bias_200": -27.11, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "SMCI", "name": "Super Micro Computer", "sector": "AI伺服器", "cmf_20": -0.23, "close": 23.76, "pct_chg": 1.93, "ma50": 33.89, "ma200": 32.18, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -1.4, "rs_status": "RS走弱", "bias_50": -29.88, "bias_200": -26.16, "vol_ratio": 0.44, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "MNST", "name": "Monster Beverage Corp.", "sector": "必需消費", "cmf_20": -0.24, "close": 42.59, "pct_chg": -0.02, "ma50": 44.72, "ma200": 43.53, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.1, "rs_status": "RS走弱", "bias_50": -4.76, "bias_200": -2.17, "vol_ratio": 0.39, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ROST", "name": "Ross Stores Inc.", "sector": "非必需消費", "cmf_20": -0.04, "close": 224.21, "pct_chg": 0.43, "ma50": 230.5, "ma200": 225.63, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.8, "rs_status": "RS走弱", "bias_50": -2.73, "bias_200": -0.63, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "DDOG", "name": "Datadog Inc.", "sector": "軟件雲端", "cmf_20": -0.25, "close": 165.75, "pct_chg": 4.74, "ma50": 232.91, "ma200": 203.38, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 2.8, "rs_status": "RS走弱", "bias_50": -28.83, "bias_200": -18.5, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "158.65-161.50 (+1.8%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "APP", "name": "AppLovin Corp.", "sector": "AI廣告科技", "cmf_20": 0.15, "close": 399.21, "pct_chg": 5.35, "ma50": 313.65, "ma200": 403.24, "stage": "Stage 4 弱勢整理", "momentum_tag": "資金共振", "slope_200": -3.5, "rs_status": "RS強勢領先", "bias_50": 27.28, "bias_200": -1.0, "vol_ratio": 0.38, "vol_tag": "量能偏弱", "gap": "382.94-387.02 (+1.1%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "CSCO", "name": "Cisco Systems Inc.", "sector": "網絡設備", "cmf_20": -0.18, "close": 97.04, "pct_chg": 3.01, "ma50": 105.05, "ma200": 102.32, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.9, "rs_status": "RS強勢領先", "bias_50": -7.62, "bias_200": -5.16, "vol_ratio": 0.37, "vol_tag": "量能偏弱", "gap": "94.46-95.30 (+0.9%)", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ORLY", "name": "O'Reilly Automotive Inc.", "sector": "非必需消費", "cmf_20": 0.0, "close": 96.28, "pct_chg": -0.42, "ma50": 89.09, "ma200": 90.11, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -0.5, "rs_status": "RS強勢領先", "bias_50": 8.07, "bias_200": 6.85, "vol_ratio": 0.35, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TMUS", "name": "T-Mobile US Inc.", "sector": "通訊服務", "cmf_20": 0.09, "close": 170.19, "pct_chg": 2.37, "ma50": 160.39, "ma200": 181.92, "stage": "Stage 4 弱勢整理", "momentum_tag": "資金共振", "slope_200": -1.3, "rs_status": "RS強勢領先", "bias_50": 6.11, "bias_200": -6.45, "vol_ratio": 0.34, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ISRG", "name": "Intuitive Surgical Inc.", "sector": "醫療器械", "cmf_20": -0.19, "close": 430.18, "pct_chg": 0.7, "ma50": 427.25, "ma200": 426.36, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -1.7, "rs_status": "RS強勢領先", "bias_50": 0.69, "bias_200": 0.89, "vol_ratio": 0.33, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "GFS", "name": "GlobalFoundries Inc.", "sector": "半導體", "cmf_20": -0.19, "close": 37.71, "pct_chg": 4.17, "ma50": 44.32, "ma200": 54.65, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.7, "rs_status": "RS走弱", "bias_50": -14.91, "bias_200": -30.99, "vol_ratio": 0.33, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ODFL", "name": "Old Dominion Freight Line", "sector": "工業運輸", "cmf_20": -0.08, "close": 176.01, "pct_chg": 0.77, "ma50": 177.29, "ma200": 200.3, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -0.5, "rs_status": "RS強勢領先", "bias_50": -0.72, "bias_200": -12.13, "vol_ratio": 0.32, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "PEP", "name": "PepsiCo Inc.", "sector": "必需消費", "cmf_20": 0.03, "close": 144.6, "pct_chg": 0.47, "ma50": 134.75, "ma200": 142.92, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -0.6, "rs_status": "RS強勢領先", "bias_50": 7.31, "bias_200": 1.17, "vol_ratio": 0.31, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "FANG", "name": "Diamondback Energy Inc.", "sector": "能源", "cmf_20": -0.3, "close": 182.26, "pct_chg": 1.17, "ma50": 188.12, "ma200": 189.42, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": 1.4, "rs_status": "RS強勢領先", "bias_50": -3.12, "bias_200": -3.78, "vol_ratio": 0.31, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "VRSK", "name": "Verisk Analytics Inc.", "sector": "數據分析", "cmf_20": -0.03, "close": 203.76, "pct_chg": -0.49, "ma50": 188.62, "ma200": 185.69, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -0.0, "rs_status": "RS強勢領先", "bias_50": 8.03, "bias_200": 9.73, "vol_ratio": 0.31, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "XEL", "name": "Xcel Energy Inc.", "sector": "公用事業", "cmf_20": -0.02, "close": 81.47, "pct_chg": 0.44, "ma50": 76.48, "ma200": 77.89, "stage": "Stage 4 弱勢整理", "momentum_tag": "趨勢跟進", "slope_200": 0.8, "rs_status": "RS強勢領先", "bias_50": 6.52, "bias_200": 4.6, "vol_ratio": 0.29, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "TTD", "name": "The Trade Desk Inc.", "sector": "廣告科技", "cmf_20": 0.04, "close": 14.44, "pct_chg": 2.48, "ma50": 13.21, "ma200": 18.46, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -8.6, "rs_status": "RS強勢領先", "bias_50": 9.3, "bias_200": -21.76, "vol_ratio": 0.29, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "DASH", "name": "DoorDash Inc.", "sector": "平台經濟", "cmf_20": -0.05, "close": 167.9, "pct_chg": 0.9, "ma50": 181.39, "ma200": 180.11, "stage": "Stage 4 弱勢整理", "momentum_tag": "平穩築底", "slope_200": -1.5, "rs_status": "RS走弱", "bias_50": -7.44, "bias_200": -6.78, "vol_ratio": 0.28, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "AEP", "name": "American Electric Power", "sector": "公用事業", "cmf_20": 0.08, "close": 127.67, "pct_chg": 0.06, "ma50": 124.52, "ma200": 127.1, "stage": "Stage 4 弱勢整理", "momentum_tag": "趨勢跟進", "slope_200": 0.9, "rs_status": "RS強勢領先", "bias_50": 2.53, "bias_200": 0.45, "vol_ratio": 0.27, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}, {"ticker": "ALGN", "name": "Align Technology Inc.", "sector": "醫療器械", "cmf_20": 0.07, "close": 165.97, "pct_chg": 0.34, "ma50": 153.67, "ma200": 168.04, "stage": "Stage 4 弱勢整理", "momentum_tag": "早期反轉", "slope_200": -0.5, "rs_status": "RS強勢領先", "bias_50": 8.0, "bias_200": -1.23, "vol_ratio": 0.18, "vol_tag": "量能偏弱", "gap": "無", "advice": "【非多頭結構／觀望】均線未呈多頭排列，按兄先弟後原則暫不開倉。"}];
+    let currentFilter = 'Stage 2A';
+    let sortKey = null;
+    let sortAsc = false;
+
+    if (RAW_DATA.filter(r => r.stage.startsWith('Stage 2A')).length === 0) {
+      currentFilter = 'ALL';
+    }
+
+    function syncActiveTab() {
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === currentFilter);
+      });
+    }
+
+    function setFilter(filterVal) {
+      currentFilter = filterVal;
+      syncActiveTab();
+      renderTable();
+    }
+
+    function sortBy(key) {
+      if (sortKey === key) {
+        sortAsc = !sortAsc;
+      } else {
+        sortKey = key;
+        sortAsc = (key === 'ticker');
+      }
+      renderTable();
+    }
+
+    function getFilteredData() {
+      const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+      let list = RAW_DATA.filter(row => {
+        let matchStage = false;
+        if (currentFilter === 'ALL') matchStage = true;
+        else if (currentFilter === 'Stage 34') {
+          matchStage = row.stage.startsWith('Stage 3') || row.stage.startsWith('Stage 4');
+        } else {
+          matchStage = row.stage.startsWith(currentFilter);
+        }
+        const matchKw = !kw ||
+          row.ticker.toLowerCase().includes(kw) ||
+          row.name.toLowerCase().includes(kw) ||
+          row.sector.toLowerCase().includes(kw);
+        return matchStage && matchKw;
+      });
+
+      if (sortKey) {
+        list = [...list].sort((a, b) => {
+          const va = a[sortKey];
+          const vb = b[sortKey];
+          if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+          return sortAsc ? va - vb : vb - va;
+        });
+      }
+      return list;
+    }
+
+    function formatPct(val) {
+      if (val > 0) return `<span class="up">+${val.toFixed(2)}%</span>`;
+      if (val < 0) return `<span class="down">${val.toFixed(2)}%</span>`;
+      return `<span class="neutral">0.00%</span>`;
+    }
+
+    function renderTable() {
+      const rows = getFilteredData();
+      const tbody = document.getElementById('tableBody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:#94a3b8;">目前篩選條件下暫無符合標的</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        let cmfHtml = `<span class="badge b-cmf-flat">CMF 中性 (${r.cmf_20.toFixed(2)})</span>`;
+        if (r.cmf_20 >= 0.05) {
+          cmfHtml = `<span class="badge b-cmf-in">CMF 吸籌 +${r.cmf_20.toFixed(2)}</span>`;
+        } else if (r.cmf_20 <= -0.05) {
+          cmfHtml = `<span class="badge b-cmf-out">CMF 派發 ${r.cmf_20.toFixed(2)}</span>`;
+        }
+
+        let stageBadge = `<span class="badge b-stage-other">${r.stage}</span>`;
+        if (r.stage.startsWith('Stage 2A')) stageBadge = `<span class="badge b-stage-2a">🚀 ${r.stage}</span>`;
+        else if (r.stage.startsWith('Stage 1B')) stageBadge = `<span class="badge b-stage-1b">🔍 ${r.stage}</span>`;
+        else if (r.stage.startsWith('Stage 2B')) stageBadge = `<span class="badge b-stage-2b">📈 ${r.stage}</span>`;
+
+        let volBadgeClass = 'b-vol-weak';
+        if (r.vol_tag === '健康放量') volBadgeClass = 'b-vol-ok';
+        else if (r.vol_tag === '天量脈衝' || r.vol_tag === '放量活躍') volBadgeClass = 'b-vol-warn';
+
+        const chgClass = r.pct_chg > 0 ? 'up' : (r.pct_chg < 0 ? 'down' : 'neutral');
+        const chgSign = r.pct_chg > 0 ? '+' : '';
+        const slopeSign = r.slope_200 > 0 ? '+' : '';
+
+        return `
+          <tr>
+            <td>
+              <div class="tk-code">${r.ticker}</div>
+              <div class="tk-name">${r.name}</div>
+            </td>
+            <td>
+              <div><span class="badge b-sector">${r.sector}</span></div>
+              <div>${cmfHtml}</div>
+            </td>
+            <td>
+              <div style="font-weight:700; font-size:0.95rem;">${r.close.toFixed(2)}</div>
+              <div class="${chgClass}" style="font-size:0.8rem;">${chgSign}${r.pct_chg.toFixed(2)}%</div>
+            </td>
+            <td>${stageBadge}</td>
+            <td>
+              <div><span class="badge b-mom">${r.momentum_tag}</span></div>
+              <div style="font-size:0.8rem; color:#cbd5e1;">200D(${slopeSign}${r.slope_200.toFixed(1)}%) · ${r.rs_status}</div>
+            </td>
+            <td>
+              <div>${formatPct(r.bias_50)}</div>
+              <div class="ma-sub">MA50: $${r.ma50.toFixed(2)}</div>
+            </td>
+            <td>
+              <div>${formatPct(r.bias_200)}</div>
+              <div class="ma-sub">MA200: $${r.ma200.toFixed(2)}</div>
+            </td>
+            <td>
+              <div style="font-weight:700;">${r.vol_ratio.toFixed(2)}x</div>
+              <div><span class="badge ${volBadgeClass}">${r.vol_tag}</span></div>
+            </td>
+            <td style="color:#94a3b8; font-size:0.82rem;">${r.gap}</td>
+            <td class="advice-cell">${r.advice}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportExcel(filteredOnly) {
+      const target = filteredOnly ? getFilteredData() : RAW_DATA;
+      const formatted = target.map(r => ({
+        "代號": r.ticker,
+        "名稱": r.name,
+        "板塊": r.sector,
+        "CMF(20D)": r.cmf_20,
+        "收盤價(US$)": r.close,
+        "漲跌幅(%)": r.pct_chg,
+        "MA50(US$)": r.ma50,
+        "MA200(US$)": r.ma200,
+        "四階段判定": r.stage,
+        "200D斜率(%)": r.slope_200,
+        "RS強度": r.rs_status,
+        "50日線乖離(%)": r.bias_50,
+        "200日線乖離(%)": r.bias_200,
+        "量比(20D)": r.vol_ratio,
+        "量能狀態": r.vol_tag,
+        "未補缺口": r.gap,
+        "買賣條件與風控建議": r.advice
+      }));
+
+      if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.json_to_sheet(formatted);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "US_Tech_100四階段掃描");
+        const suffix = filteredOnly ? "篩選" : "全部";
+        XLSX.writeFile(wb, `US_Tech_100_四階段監察_${suffix}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      } else {
+        alert("Excel 匯出元件載入中，請稍後再試。");
+      }
+    }
+
+    syncActiveTab();
+    renderTable();
+  </script>
+</body>
+</html>
